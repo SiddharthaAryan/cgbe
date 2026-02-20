@@ -1,0 +1,997 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CGBE Governance Dashboard — Models, Stakeholders & Reflections</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root{
+      --tata-blue:#0A2E6D;
+      --tata-blue-2:#123C8A;
+      --tata-ice:#EAF2FF;
+      --bg:#F7FBFF;
+      --white:#fff;
+      --ink:#0B1220;
+      --muted:#5C667A;
+      --line:#E6EDF8;
+
+      --card:#FFFFFF;
+      --shadow: 0 18px 50px rgba(10,46,109,.10);
+      --shadow2: 0 10px 28px rgba(11,18,32,.06);
+      --radius: 20px;
+
+      --ease: cubic-bezier(.2,.8,.2,1);
+    }
+
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(1000px 600px at 12% 10%, rgba(10,46,109,.14), transparent 60%),
+        radial-gradient(900px 500px at 90% 15%, rgba(18,60,138,.10), transparent 55%),
+        linear-gradient(180deg, var(--bg), #ffffff);
+      overflow-x:hidden;
+    }
+
+    /* Subtle moving matte grain */
+    body:before{
+      content:"";
+      position:fixed; inset:0;
+      background-image:
+        linear-gradient(transparent 0 0),
+        radial-gradient(circle at 20% 30%, rgba(255,255,255,.55), transparent 50%),
+        radial-gradient(circle at 80% 60%, rgba(255,255,255,.40), transparent 55%),
+        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" stitchTiles="stitch"/></filter><rect width="160" height="160" filter="url(%23n)" opacity=".06"/></svg>');
+      opacity:.45;
+      mix-blend-mode: overlay;
+      pointer-events:none;
+      animation: grain 10s linear infinite;
+    }
+    @keyframes grain{
+      0%{ transform: translate3d(0,0,0); }
+      50%{ transform: translate3d(-1.5%, 1%, 0); }
+      100%{ transform: translate3d(0,0,0); }
+    }
+
+    /* Topbar */
+    .topbar{
+      position:sticky; top:0; z-index:50;
+      backdrop-filter: blur(14px);
+      background: linear-gradient(90deg, rgba(10,46,109,.95), rgba(18,60,138,.95));
+      border-bottom: 1px solid rgba(255,255,255,.18);
+      color:#fff;
+    }
+    .wrap{ max-width:1220px; margin:0 auto; padding:16px 18px; }
+    .brandrow{ display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+    .brand{
+      display:flex; align-items:center; gap:12px;
+      min-width: 260px;
+    }
+    .logo{
+      width:44px; height:44px;
+      border-radius:14px;
+      display:grid; place-items:center;
+      background: linear-gradient(135deg, rgba(255,255,255,.22), rgba(255,255,255,.10));
+      border: 1px solid rgba(255,255,255,.22);
+      box-shadow: 0 10px 26px rgba(0,0,0,.14);
+      font-weight:900;
+      letter-spacing: .8px;
+      user-select:none;
+    }
+    .titleblock .h1{ font-weight:900; font-size:15px; line-height:1.2; }
+    .titleblock .sub{ font-size:12px; opacity:.92; }
+
+    .rightchips{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
+    .chip{
+      display:inline-flex; align-items:center; gap:8px;
+      padding:8px 10px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.18);
+      background: rgba(255,255,255,.10);
+      font-size:12px;
+      font-weight:700;
+      white-space:nowrap;
+      user-select:none;
+    }
+    .dot{ width:8px; height:8px; border-radius:50%; background:#7CFFB2; box-shadow:0 0 0 6px rgba(124,255,178,.12); }
+
+    .btn{
+      border:1px solid rgba(255,255,255,.20);
+      background: rgba(255,255,255,.12);
+      color:#fff;
+      padding:9px 12px;
+      border-radius: 14px;
+      font-size:12px;
+      font-weight:900;
+      cursor:pointer;
+      user-select:none;
+      transition: transform .12s var(--ease), background .2s var(--ease);
+    }
+    .btn:hover{ transform: translateY(-1px); background: rgba(255,255,255,.16); }
+
+    /* Layout */
+    .grid{
+      max-width:1220px;
+      margin:0 auto;
+      padding:18px;
+      display:grid;
+      grid-template-columns: 420px 1fr;
+      gap:16px;
+      align-items:start;
+    }
+    @media (max-width: 980px){
+      .grid{ grid-template-columns: 1fr; padding:14px; }
+    }
+
+    .card{
+      background: var(--card);
+      border:1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      position:relative;
+      transform: translateZ(0);
+    }
+    /* Hover lift + subtle tilt using CSS vars set by JS */
+    .card.tilt{
+      transition: transform .16s var(--ease), box-shadow .2s var(--ease);
+      transform: perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(var(--ty,0px));
+      box-shadow: var(--shadow2);
+    }
+    .card.tilt:hover{
+      box-shadow: 0 24px 70px rgba(10,46,109,.14);
+    }
+
+    .head{
+      padding:16px 16px 12px 16px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(234,242,255,.75), rgba(255,255,255,0));
+    }
+    .head h2{
+      margin:0;
+      font-size:14px;
+      font-weight:900;
+      color: var(--tata-blue);
+      display:flex; align-items:center; justify-content:space-between; gap:12px;
+    }
+    .subhead{
+      margin-top:6px;
+      font-size:12px;
+      color: var(--muted);
+      line-height:1.45;
+      font-weight:600;
+    }
+    .body{ padding:14px 16px 16px 16px; }
+
+    .kicker{
+      display:inline-flex; align-items:center; gap:8px;
+      font-weight:900; font-size:12px;
+      color: var(--tata-blue);
+      background: rgba(10,46,109,.06);
+      border:1px solid rgba(10,46,109,.10);
+      padding:6px 10px;
+      border-radius:999px;
+      white-space:nowrap;
+      user-select:none;
+    }
+
+    .tabs{
+      display:flex; gap:8px; flex-wrap:wrap;
+      padding:12px 16px;
+      border-bottom:1px solid var(--line);
+      background:#fff;
+    }
+    .tab{
+      border:1px solid var(--line);
+      background:#fff;
+      padding:9px 10px;
+      border-radius:999px;
+      cursor:pointer;
+      font-size:12px;
+      font-weight:900;
+      color:#18284a;
+      user-select:none;
+      transition: transform .12s var(--ease), background .2s var(--ease), border-color .2s var(--ease);
+    }
+    .tab:hover{ transform: translateY(-1px); }
+    .tab.active{
+      border-color: rgba(10,46,109,.28);
+      background: rgba(10,46,109,.08);
+      color: var(--tata-blue);
+    }
+
+    .row{ display:flex; justify-content:space-between; align-items:center; gap:12px; }
+    .label{ font-size:12px; font-weight:900; color:#17284a; }
+    .value{
+      font-size:12px; font-weight:900; color: var(--tata-blue);
+      background: rgba(10,46,109,.06);
+      border:1px solid rgba(10,46,109,.10);
+      padding:4px 10px;
+      border-radius:999px;
+      min-width:52px;
+      text-align:center;
+    }
+    input[type="range"]{ width:100%; accent-color: var(--tata-blue-2); }
+
+    .pillbox{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+    .pill{
+      font-size:12px;
+      padding:8px 10px;
+      border-radius:999px;
+      border:1px solid var(--line);
+      background:#fff;
+      cursor:pointer;
+      user-select:none;
+      transition: transform .12s var(--ease), background .2s var(--ease), border-color .2s var(--ease);
+    }
+    .pill:hover{ transform: translateY(-1px); }
+    .pill.on{
+      border-color: rgba(10,46,109,.28);
+      background: rgba(10,46,109,.08);
+      color: var(--tata-blue);
+      font-weight:900;
+    }
+
+    .divider{ height:1px; background: var(--line); margin:14px 0; }
+
+    /* Typewriter blocks */
+    .typebox{
+      padding:12px 14px;
+      border-radius: 16px;
+      border:1px dashed rgba(10,46,109,.22);
+      background: rgba(234,242,255,.35);
+      position:relative;
+      overflow:hidden;
+    }
+    .typeTitle{
+      font-size:12px; font-weight:900; color: var(--tata-blue);
+      margin-bottom:6px;
+      display:flex; justify-content:space-between; align-items:center;
+      gap:10px;
+    }
+    .typewriter{
+      font-size:12px; line-height:1.55; color:#14213d;
+      white-space:pre-wrap;
+      min-height: 44px;
+    }
+    .cursor{
+      display:inline-block;
+      width:8px; height:14px;
+      background:#14213d;
+      margin-left:4px;
+      animation: blink 1s steps(2,end) infinite;
+      vertical-align:middle;
+    }
+    @keyframes blink{ 50%{ opacity:0; } }
+
+    /* Right side charts */
+    .chartGrid{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:14px;
+    }
+    @media (max-width: 980px){
+      .chartGrid{ grid-template-columns: 1fr; }
+    }
+    .chartCard{
+      background:#fff;
+      border:1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow2);
+      padding:12px 12px 8px 12px;
+      position:relative;
+      overflow:hidden;
+    }
+    .chartCard h3{
+      margin:2px 4px 10px 4px;
+      font-size:12px;
+      font-weight:900;
+      color: var(--tata-blue);
+      display:flex; justify-content:space-between; align-items:center; gap:10px;
+    }
+    .miniHint{ font-size:11px; color: var(--muted); font-weight:700; }
+
+    .metrics{
+      display:grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap:12px;
+      margin-top:14px;
+    }
+    @media (max-width: 980px){ .metrics{ grid-template-columns: 1fr; } }
+    .metric{
+      padding:12px;
+      border-radius: var(--radius);
+      border:1px solid var(--line);
+      background: linear-gradient(180deg, rgba(234,242,255,.55), #fff);
+      box-shadow: var(--shadow2);
+    }
+    .mLabel{ font-size:11px; font-weight:900; color: var(--muted); }
+    .mVal{ margin-top:6px; font-size:20px; font-weight:900; color:#0f2147; }
+    .mSub{ margin-top:4px; font-size:11px; font-weight:700; color: var(--muted); }
+
+    /* Reflections carousel */
+    .refBox{
+      display:grid;
+      grid-template-columns: 1.1fr .9fr;
+      gap:12px;
+      margin-top:14px;
+    }
+    @media (max-width: 980px){
+      .refBox{ grid-template-columns: 1fr; }
+    }
+    .refCard{
+      border:1px solid var(--line);
+      border-radius: var(--radius);
+      background:#fff;
+      box-shadow: var(--shadow2);
+      overflow:hidden;
+    }
+    .refHeader{
+      padding:12px 14px;
+      border-bottom:1px solid var(--line);
+      background: linear-gradient(180deg, rgba(234,242,255,.65), rgba(255,255,255,0));
+      display:flex; justify-content:space-between; align-items:center; gap:10px;
+    }
+    .refHeader .ttl{ font-size:12px; font-weight:900; color: var(--tata-blue); }
+    .refHeader .nav{ display:flex; gap:8px; }
+    .iconBtn{
+      width:34px; height:34px;
+      border-radius: 12px;
+      border:1px solid var(--line);
+      background:#fff;
+      cursor:pointer;
+      font-weight:900;
+      transition: transform .12s var(--ease), background .2s var(--ease);
+      user-select:none;
+    }
+    .iconBtn:hover{ transform: translateY(-1px); background: rgba(10,46,109,.04); }
+
+    .refBody{
+      padding:12px 14px 14px 14px;
+      min-height: 148px;
+    }
+    .refTitle{ font-weight:900; color:#0f2147; font-size:13px; margin-bottom:8px; }
+    .refText{ font-size:12px; line-height:1.6; color:#18284a; }
+    .tagRow{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+    .tag{
+      font-size:11px;
+      font-weight:900;
+      color: var(--tata-blue);
+      background: rgba(10,46,109,.06);
+      border:1px solid rgba(10,46,109,.10);
+      padding:6px 10px;
+      border-radius:999px;
+      user-select:none;
+    }
+
+    .footer{
+      max-width:1220px;
+      margin:0 auto;
+      padding:0 18px 26px 18px;
+      color: var(--muted);
+      font-size:11px;
+      text-align:center;
+    }
+
+    /* Tiny entrance animation */
+    .fadeInUp{
+      opacity:0;
+      transform: translateY(10px);
+      animation: in .65s var(--ease) forwards;
+    }
+    @keyframes in{
+      to{ opacity:1; transform: translateY(0); }
+    }
+
+    /* Accessibility */
+    @media (prefers-reduced-motion: reduce){
+      *{ animation: none !important; transition:none !important; }
+      body:before{ animation:none !important; }
+    }
+  </style>
+</head>
+
+<body>
+<header class="topbar">
+  <div class="wrap">
+    <div class="brandrow">
+      <div class="brand">
+        <div class="logo">T</div>
+        <div class="titleblock">
+          <div class="h1">CGBE Governance Dashboard</div>
+          <div class="sub">Models • Theories • Stakeholders • Reflections (10 sessions)</div>
+        </div>
+      </div>
+      <div class="rightchips">
+        <div class="chip"><span class="dot"></span> Interactive: sliders + model mixer</div>
+        <button class="btn" id="btnReset" title="Reset sliders, toggles, and selections">Reset</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="grid">
+  <!-- LEFT CONTROL PANEL -->
+  <section class="card tilt fadeInUp" style="animation-delay:.05s">
+    <div class="head">
+      <h2>
+        Model Mixer
+        <span class="kicker">Pick + combine</span>
+      </h2>
+      <div class="subhead">
+        Select a <b>Governance Model</b> and blend with <b>Theory weights</b>.
+        Watch stakeholder roles and governance outcomes update instantly.
+      </div>
+    </div>
+
+    <div class="tabs" id="modelTabs">
+      <div class="tab active" data-model="anglo">Anglo-Saxon</div>
+      <div class="tab" data-model="us">USA</div>
+      <div class="tab" data-model="german">German</div>
+      <div class="tab" data-model="japan">Japanese</div>
+      <div class="tab" data-model="indian">Indian</div>
+    </div>
+
+    <div class="body">
+      <div class="typebox" style="margin-bottom:12px">
+        <div class="typeTitle">
+          <span>Typed on load: key takeaway</span>
+          <span class="tag" id="activeBadge">Anglo-Saxon</span>
+        </div>
+        <div class="typewriter" id="typedTakeaway"></div><span class="cursor" id="typedCursor"></span>
+      </div>
+
+      <div class="row">
+        <div class="label">Theory weight — Agency</div>
+        <div class="value" id="wAgencyVal">55</div>
+      </div>
+      <input type="range" min="0" max="100" value="55" id="wAgency" />
+
+      <div style="height:10px"></div>
+
+      <div class="row">
+        <div class="label">Theory weight — Stewardship</div>
+        <div class="value" id="wStewardVal">60</div>
+      </div>
+      <input type="range" min="0" max="100" value="60" id="wSteward" />
+
+      <div style="height:10px"></div>
+
+      <div class="row">
+        <div class="label">Theory weight — Stakeholder</div>
+        <div class="value" id="wStakeVal">50</div>
+      </div>
+      <input type="range" min="0" max="100" value="50" id="wStake" />
+
+      <div class="divider"></div>
+
+      <div class="row">
+        <div class="label">Extra theories (toggle)</div>
+        <div class="value" id="extraCount">3/3</div>
+      </div>
+      <div class="pillbox" id="extraToggles">
+        <div class="pill on" data-extra="resource">Resource-Based View</div>
+        <div class="pill on" data-extra="hegemony">Managerial Hegemony</div>
+        <div class="pill on" data-extra="stewPlus">Stewardship+</div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="row">
+        <div class="label">Firm type (fit suggestion)</div>
+        <div class="value" id="firmType">Public</div>
+      </div>
+      <div class="pillbox" id="firmTabs">
+        <div class="pill on" data-firm="public">Public</div>
+        <div class="pill" data-firm="startup">Startup</div>
+        <div class="pill" data-firm="family">Family-run</div>
+        <div class="pill" data-firm="mnc">MNC</div>
+        <div class="pill" data-firm="conglomerate">Conglomerate</div>
+      </div>
+
+      <div class="typebox" style="margin-top:12px">
+        <div class="typeTitle">
+          <span>Fit insight (updates)</span>
+          <span class="tag" id="fitTag">Recommendation</span>
+        </div>
+        <div class="typewriter" id="fitText"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT DASHBOARD -->
+  <section class="fadeInUp" style="animation-delay:.10s">
+    <div class="chartGrid">
+      <div class="chartCard tilt">
+        <h3>Stakeholder Influence (Radar) <span class="miniHint">roles shift with model</span></h3>
+        <canvas id="stakeRadar"></canvas>
+      </div>
+
+      <div class="chartCard tilt">
+        <h3>Governance Outcomes (Bar) <span class="miniHint">performance of the system</span></h3>
+        <canvas id="outBar"></canvas>
+      </div>
+
+      <div class="chartCard tilt" style="grid-column: 1 / -1;">
+        <h3>Ethics as Optimization (Line) <span class="miniHint">cost of distrust vs trust</span></h3>
+        <canvas id="ethLine"></canvas>
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric tilt">
+        <div class="mLabel">Trust & Reputation Index</div>
+        <div class="mVal" id="mTrust">—</div>
+        <div class="mSub">lower volatility, higher legitimacy</div>
+      </div>
+      <div class="metric tilt">
+        <div class="mLabel">Agency Risk (lower is better)</div>
+        <div class="mVal" id="mAgencyRisk">—</div>
+        <div class="mSub">opportunism + info asymmetry proxy</div>
+      </div>
+      <div class="metric tilt">
+        <div class="mLabel">Stakeholder Stability Index</div>
+        <div class="mVal" id="mStakeStab">—</div>
+        <div class="mSub">conflict absorption capacity</div>
+      </div>
+    </div>
+
+    <div class="refBox">
+      <div class="refCard tilt">
+        <div class="refHeader">
+          <div class="ttl">Thoughts & Reflections (10 sessions)</div>
+          <div class="nav">
+            <button class="iconBtn" id="prevRef" title="Previous">‹</button>
+            <button class="iconBtn" id="nextRef" title="Next">›</button>
+          </div>
+        </div>
+        <div class="refBody">
+          <div class="refTitle" id="refTitle">—</div>
+          <div class="refText" id="refText">—</div>
+          <div class="tagRow" id="refTags"></div>
+        </div>
+      </div>
+
+      <div class="refCard tilt">
+        <div class="refHeader">
+          <div class="ttl">Typed vignette</div>
+          <div class="nav">
+            <span class="tag" id="vTag">Gita</span>
+          </div>
+        </div>
+        <div class="refBody">
+          <div class="refTitle" id="vTitle">—</div>
+          <div class="refText"><span id="vText"></span><span class="cursor" id="vCursor"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      Tata-blue matte dashboard • Hover cards tilt • Sliders update charts • Typewriter reflections
+    </div>
+  </section>
+</main>
+
+<script>
+/* ------------------ Tilt on hover (cards) ------------------ */
+function attachTilt(el){
+  el.addEventListener('mousemove', (e) => {
+    const r = el.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width;
+    const py = (e.clientY - r.top) / r.height;
+    const ry = (px - 0.5) * 8;
+    const rx = (0.5 - py) * 8;
+    el.style.setProperty('--rx', rx.toFixed(2) + 'deg');
+    el.style.setProperty('--ry', ry.toFixed(2) + 'deg');
+    el.style.setProperty('--ty', '-2px');
+  });
+  el.addEventListener('mouseleave', () => {
+    el.style.setProperty('--rx', '0deg');
+    el.style.setProperty('--ry', '0deg');
+    el.style.setProperty('--ty', '0px');
+  });
+}
+document.querySelectorAll('.tilt').forEach(attachTilt);
+
+/* ------------------ State ------------------ */
+const state = {
+  model: 'anglo',
+  firm: 'public',
+  wAgency: 55,
+  wSteward: 60,
+  wStake: 50,
+  extras: { resource:true, hegemony:true, stewPlus:true }
+};
+
+const clamp=(x,a=0,b=100)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,t)=>a+(b-a)*t;
+
+const modelPreset = {
+  anglo:   { agency: 75, steward: 35, stake: 35, label: 'Anglo-Saxon' },
+  us:      { agency: 78, steward: 40, stake: 40, label: 'USA' },
+  german:  { agency: 55, steward: 55, stake: 70, label: 'German' },
+  japan:   { agency: 48, steward: 65, stake: 62, label: 'Japanese' },
+  indian:  { agency: 58, steward: 70, stake: 55, label: 'Indian' }
+};
+
+const typedTakeaways = {
+  anglo:  "Anglo-Saxon model: strong shareholder primacy and market discipline; governance optimizes disclosure, independence, and accountability.",
+  us:     "USA model: shareholder-centric with strong regulation and litigation risk; incentives and transparency become key control levers.",
+  german: "German model: co-determination spirit—stronger stakeholder voice (especially employees), emphasizing stability, fairness, and long-term legitimacy.",
+  japan:  "Japanese model: relationship capitalism; governance leans toward continuity, firm-community ties, and long-term employment logic.",
+  indian: "Indian model: combines institution, trust, and long-term reputation; works best when power has checks and duty is treated as dharma."
+};
+
+function extrasBoost(){
+  const on = Object.values(state.extras).filter(Boolean).length; //0..3
+  document.getElementById('extraCount').textContent = `${on}/3`;
+  // Educational boost only
+  return on * 4; //0..12
+}
+
+/* ------------------ Charts ------------------ */
+const stakeRadar = new Chart(document.getElementById('stakeRadar'), {
+  type:'radar',
+  data:{
+    labels:["Shareholders","Board/Directors","Employees","Customers","Community/Regulators"],
+    datasets:[{
+      label:"Influence/Voice",
+      data:[0,0,0,0,0],
+      fill:true
+    }]
+  },
+  options:{
+    responsive:true,
+    scales:{
+      r:{
+        suggestedMin:0, suggestedMax:100,
+        ticks:{ display:false },
+        grid:{ color:"rgba(10,46,109,.10)" },
+        angleLines:{ color:"rgba(10,46,109,.10)" },
+        pointLabels:{ color:"#0A2E6D", font:{ size:11, weight:800 } }
+      }
+    },
+    plugins:{ legend:{ display:false } }
+  }
+});
+
+const outBar = new Chart(document.getElementById('outBar'), {
+  type:'bar',
+  data:{
+    labels:["Transparency","Accountability","Stability","Speed/Agility","Fairness"],
+    datasets:[{ label:"Outcome", data:[0,0,0,0,0] }]
+  },
+  options:{
+    responsive:true,
+    plugins:{ legend:{ display:false } },
+    scales:{
+      y:{ beginAtZero:true, max:100, grid:{ color:"rgba(10,46,109,.10)" } },
+      x:{ grid:{ display:false } }
+    }
+  }
+});
+
+const ethLine = new Chart(document.getElementById('ethLine'), {
+  type:'line',
+  data:{
+    labels:["Q1","Q2","Q3","Q4","Q5","Q6","Q7"],
+    datasets:[{
+      label:"Optimization Index",
+      data:[0,0,0,0,0,0,0],
+      tension:.35
+    }]
+  },
+  options:{
+    responsive:true,
+    plugins:{ legend:{ display:false } },
+    scales:{
+      y:{ beginAtZero:true, max:100, grid:{ color:"rgba(10,46,109,.10)" } },
+      x:{ grid:{ color:"rgba(10,46,109,.06)" } }
+    }
+  }
+});
+
+/* ------------------ Model computation ------------------ */
+function compute(){
+  const preset = modelPreset[state.model];
+
+  // blend preset with sliders
+  const A = clamp((preset.agency*0.55 + state.wAgency*0.45));
+  const S = clamp((preset.steward*0.55 + state.wSteward*0.45));
+  const K = clamp((preset.stake*0.55 + state.wStake*0.45));
+  const B = extrasBoost();
+
+  // stakeholder influence by model + weights (educational mapping)
+  // shareholders increase with agency; employees/community increase with stakeholder; board is mixed.
+  const shareholders = clamp(lerp(30, 92, A/100) - K*0.15 + B*0.2);
+  const board       = clamp(lerp(45, 88, (A*0.45 + S*0.35 + K*0.20)/100) + B*0.25);
+  const employees   = clamp(lerp(20, 88, (K*0.55 + S*0.25 + (100-A)*0.20)/100) + (state.model==='german'?6:0) + B*0.15);
+  const customers   = clamp(lerp(30, 86, (K*0.35 + S*0.35 + A*0.30)/100) + B*0.1);
+  const community   = clamp(lerp(22, 90, (K*0.62 + S*0.18 + (100-A)*0.20)/100) + (state.model==='indian'?3:0) + B*0.2);
+
+  // outcomes mapping
+  const transparency = clamp(lerp(35, 92, (A*0.60 + K*0.30 + S*0.10)/100) + (state.extras.hegemony? -2:0) + B*0.1);
+  const accountability = clamp(lerp(30, 92, (A*0.55 + S*0.25 + K*0.20)/100) + B*0.15);
+  const stability = clamp(lerp(30, 92, (S*0.45 + K*0.35 + A*0.20)/100) + (state.model==='japan'?2:0) + B*0.25);
+  const speed = clamp(lerp(25, 90, (A*0.45 + (100-K)*0.35 + S*0.20)/100) - (state.model==='german'?4:0) + B*0.05);
+  const fairness = clamp(lerp(25, 92, (K*0.55 + S*0.25 + (100-A)*0.20)/100) + B*0.2);
+
+  // headline metrics
+  const trust = clamp((fairness*0.35 + transparency*0.30 + stability*0.35) + B*0.15);
+  const agencyRisk = clamp(100 - (accountability*0.55 + transparency*0.30 + S*0.15));
+  const stakeStab = clamp((employees*0.30 + community*0.35 + board*0.35) + B*0.1);
+
+  // ethics as optimization line (trust reduces hidden costs over time)
+  const base = clamp((trust*0.55 + accountability*0.45));
+  const line = [0,1,2,3,4,5,6].map(i=>{
+    const fric = i*8;
+    const gain = (base/100)*28;
+    return clamp(40 + gain - fric + (B*0.25));
+  });
+
+  return {
+    presetLabel: preset.label,
+    weights:{A,S,K},
+    stakeholder:[shareholders, board, employees, customers, community],
+    outcomes:[transparency, accountability, stability, speed, fairness],
+    metrics:{ trust, agencyRisk, stakeStab },
+    line
+  };
+}
+
+/* ------------------ Typewriter helper ------------------ */
+function typeInto(el, cursorEl, text, speed=16){
+  el.textContent = "";
+  cursorEl.style.display = "inline-block";
+  let i=0;
+  const tick = () => {
+    el.textContent = text.slice(0,i);
+    i++;
+    if(i <= text.length){
+      setTimeout(tick, speed);
+    } else {
+      cursorEl.style.display = "none";
+    }
+  };
+  tick();
+}
+
+/* ------------------ Reflections (10 sessions) ------------------ */
+const reflections = [
+  {
+    title:"Theories ↔ Models are the same conversation",
+    text:"Agency/Stewardship/Stakeholder explain human incentives; Anglo-Saxon/German/Japanese/Indian models show how systems design power, voice, and accountability around those incentives.",
+    tags:["Core takeaway","Systems thinking"]
+  },
+  {
+    title:"Which combination fits which firm?",
+    text:"Public companies lean on agency controls; institutions lean on stewardship; high social footprint firms need stakeholder safeguards. The best design is the one that matches ownership, culture, and risk.",
+    tags:["Fit","Firm design"]
+  },
+  {
+    title:"Startups: speed needs guardrails",
+    text:"Startups should not copy listed-firm bureaucracy, but must design clear roles, transparency, and early ethical guardrails so power doesn’t turn into fragility.",
+    tags:["Startup","Practical"]
+  },
+  {
+    title:"Employees should have board voice (yes)",
+    text:"Employees see risks first, break echo chambers, and reduce silence culture. Voice is not charity; it is risk control and legitimacy-building.",
+    tags:["Stakeholder","Voice"]
+  },
+  {
+    title:"Ethics is optimization, not decoration",
+    text:"Ethics reduces hidden costs—litigation, churn, distrust, reputation volatility. Trust lowers transaction costs and increases resilience under stress.",
+    tags:["Optimization","Long-term"]
+  },
+  {
+    title:"Cyrus vs Ratan Tata: structure can harm and heal",
+    text:"When authority is unclear, conflict becomes public. Governance structure is the problem when it amplifies ambiguity—and the solution when it absorbs disagreement without value destruction.",
+    tags:["Case","Structure"]
+  },
+  {
+    title:"26/11: culture shows up under fire",
+    text:"The Taj story illustrates that governance is not just documents; it is values lived at the edge. Institutional care and responsibility become real when people choose duty over safety.",
+    tags:["Tata","Integrity"]
+  },
+  {
+    title:"MNC vs Indian firms: process vs belonging",
+    text:"MNCs often win on process discipline; Indian legacy firms can win on relationship and care. The ideal is process strength plus institution-first responsibility.",
+    tags:["Culture","Comparative"]
+  },
+  {
+    title:"Culture-plus vs culture-inclusive",
+    text:"Culture-plus hires ‘like us’ and risks groupthink. Culture-inclusive keeps values constant but welcomes dissent and diversity—making governance smarter, not slower.",
+    tags:["Diversity","Governance"]
+  },
+  {
+    title:"Pain → ideology: Chaplin vs Hitler (human condition)",
+    text:"The same pain can produce two opposite vows: ‘no one should suffer like I did’ vs ‘everyone should suffer like I did.’ Governance exists because human responses to power are unpredictable.",
+    tags:["Human nature","Ethics"]
+  }
+];
+
+let refIdx = 0;
+function renderRef(){
+  const r = reflections[refIdx];
+  document.getElementById('refTitle').textContent = r.title;
+  document.getElementById('refText').textContent = r.text;
+  const tags = document.getElementById('refTags');
+  tags.innerHTML = "";
+  r.tags.forEach(t=>{
+    const s = document.createElement('span');
+    s.className = 'tag';
+    s.textContent = t;
+    tags.appendChild(s);
+  });
+}
+document.getElementById('prevRef').addEventListener('click', ()=>{
+  refIdx = (refIdx - 1 + reflections.length) % reflections.length;
+  renderRef();
+});
+document.getElementById('nextRef').addEventListener('click', ()=>{
+  refIdx = (refIdx + 1) % reflections.length;
+  renderRef();
+});
+renderRef();
+
+/* ------------------ Typed vignette (Gita ending) ------------------ */
+const vignetteTitle = "Bhagavad Gita: dharma as governance";
+const vignetteText =
+  "The Indian governance idea ultimately circles back to dharma: duty with righteousness. " +
+  "Ahimsa is disciplined power, not weakness. Daya is stakeholder care as obligation. " +
+  "When ethics becomes a practiced ritual—not a temporary performance—institutions stay trusted even in uncertainty.";
+
+document.getElementById('vTitle').textContent = vignetteTitle;
+typeInto(document.getElementById('vText'), document.getElementById('vCursor'), vignetteText, 14);
+
+/* ------------------ Fit text (updates) ------------------ */
+function fitInsight(){
+  const firm = state.firm;
+  const model = modelPreset[state.model].label;
+  if(firm === 'startup'){
+    return `Startup fit: keep speed, but add clear roles + early ethical guardrails. Blend Agency (basic checks) with Stewardship (mission discipline) and a minimum Stakeholder voice. Current model: ${model}.`;
+  }
+  if(firm === 'family'){
+    return `Family-run fit: preserve stewardship and legacy, but formalize checks to prevent concentration risk. Add Agency transparency + independent oversight. Current model: ${model}.`;
+  }
+  if(firm === 'mnc'){
+    return `MNC fit: strong process governance plus culture that protects voice and dissent. Use Agency transparency and Stakeholder fairness for legitimacy across markets. Current model: ${model}.`;
+  }
+  if(firm === 'conglomerate'){
+    return `Conglomerate fit: consistency across units needs stewardship culture plus agency guardrails; stakeholder alignment protects reputation across sectors. Current model: ${model}.`;
+  }
+  return `Public company fit: strong Agency controls for investor protection, plus enough Stakeholder safeguards to reduce reputation volatility. Current model: ${model}.`;
+}
+
+/* ------------------ Typed takeaway on model change ------------------ */
+const typedEl = document.getElementById('typedTakeaway');
+const typedCursor = document.getElementById('typedCursor');
+const activeBadge = document.getElementById('activeBadge');
+const fitText = document.getElementById('fitText');
+
+function updateTyped(){
+  activeBadge.textContent = modelPreset[state.model].label;
+  typeInto(typedEl, typedCursor, typedTakeaways[state.model], 14);
+}
+
+/* ------------------ Update UI + charts ------------------ */
+function update(){
+  const m = compute();
+
+  // update charts
+  stakeRadar.data.datasets[0].data = m.stakeholder;
+  stakeRadar.update();
+
+  outBar.data.datasets[0].data = m.outcomes;
+  outBar.update();
+
+  ethLine.data.datasets[0].data = m.line;
+  ethLine.update();
+
+  // metrics
+  document.getElementById('mTrust').textContent = Math.round(m.metrics.trust) + "/100";
+  document.getElementById('mAgencyRisk').textContent = Math.round(m.metrics.agencyRisk) + "/100";
+  document.getElementById('mStakeStab').textContent = Math.round(m.metrics.stakeStab) + "/100";
+
+  // fit
+  fitText.textContent = fitInsight();
+}
+
+/* ------------------ Bind sliders ------------------ */
+function bindRange(id, key, valId){
+  const el = document.getElementById(id);
+  const v = document.getElementById(valId);
+  el.addEventListener('input', ()=>{
+    state[key] = Number(el.value);
+    v.textContent = el.value;
+    update();
+  });
+}
+bindRange('wAgency','wAgency','wAgencyVal');
+bindRange('wSteward','wSteward','wStewardVal');
+bindRange('wStake','wStake','wStakeVal');
+
+/* ------------------ Tabs (models) ------------------ */
+document.getElementById('modelTabs').addEventListener('click', (e)=>{
+  const tab = e.target.closest('.tab');
+  if(!tab) return;
+  document.querySelectorAll('#modelTabs .tab').forEach(t=>t.classList.remove('active'));
+  tab.classList.add('active');
+  state.model = tab.dataset.model;
+  updateTyped();
+  update();
+});
+
+/* ------------------ Firm type pills ------------------ */
+document.getElementById('firmTabs').addEventListener('click', (e)=>{
+  const pill = e.target.closest('.pill');
+  if(!pill) return;
+
+  document.querySelectorAll('#firmTabs .pill').forEach(p=>p.classList.remove('on'));
+  pill.classList.add('on');
+
+  state.firm = pill.dataset.firm;
+  document.getElementById('firmType').textContent =
+    state.firm === 'public' ? 'Public' :
+    state.firm === 'startup' ? 'Startup' :
+    state.firm === 'family' ? 'Family' :
+    state.firm === 'mnc' ? 'MNC' : 'Conglomerate';
+
+  update();
+});
+
+/* ------------------ Extra toggles ------------------ */
+document.getElementById('extraToggles').addEventListener('click', (e)=>{
+  const pill = e.target.closest('.pill');
+  if(!pill) return;
+  const k = pill.dataset.extra;
+  state.extras[k] = !state.extras[k];
+  pill.classList.toggle('on', state.extras[k]);
+  update();
+});
+
+/* ------------------ Reset ------------------ */
+document.getElementById('btnReset').addEventListener('click', ()=>{
+  state.model = 'anglo';
+  state.firm = 'public';
+  state.wAgency = 55; state.wSteward = 60; state.wStake = 50;
+  state.extras = { resource:true, hegemony:true, stewPlus:true };
+
+  document.querySelectorAll('#modelTabs .tab').forEach(t=>t.classList.remove('active'));
+  document.querySelector('#modelTabs .tab[data-model="anglo"]').classList.add('active');
+
+  document.getElementById('wAgency').value = 55;
+  document.getElementById('wSteward').value = 60;
+  document.getElementById('wStake').value = 50;
+  document.getElementById('wAgencyVal').textContent = "55";
+  document.getElementById('wStewardVal').textContent = "60";
+  document.getElementById('wStakeVal').textContent = "50";
+
+  document.querySelectorAll('#extraToggles .pill').forEach(p=>p.classList.add('on'));
+  document.querySelectorAll('#firmTabs .pill').forEach(p=>p.classList.remove('on'));
+  document.querySelector('#firmTabs .pill[data-firm="public"]').classList.add('on');
+  document.getElementById('firmType').textContent = "Public";
+
+  updateTyped();
+  update();
+});
+
+/* ------------------ Initial typed + update ------------------ */
+updateTyped();
+update();
+fitText.textContent = fitInsight();
+</script>
+</body>
+</html>
